@@ -144,6 +144,32 @@ func (self *ClientInfoTestSuite) TestLabelWriteInvalidatesClientCache() {
 		labeler.IsLabelSet(self.Ctx, config_obj, client_id, "Label1"))
 }
 
+// SetClientLabel takes a different path when the client already has a
+// label document, so eviction has to be proven on that path as well.
+func (self *ClientInfoTestSuite) TestSecondLabelWriteInvalidatesClientCache() {
+	config_obj := self.ConfigObj.VeloConf()
+	client_id := "C.1234second"
+
+	self.seedClient(config_obj, client_id)
+	self.seedLabelRecord(config_obj, client_id, "Label1")
+	self.waitForLabels(config_obj, client_id)
+
+	client_info_manager, err := services.GetClientInfoManager(config_obj)
+	assert.NoError(self.T(), err)
+
+	// Prime the cache with Label1 only.
+	client_info, err := client_info_manager.Get(self.Ctx, client_id)
+	assert.NoError(self.T(), err)
+	assert.Equal(self.T(), []string{"Label1"}, client_info.Labels)
+
+	labeler := services.GetLabeler(config_obj)
+	err = labeler.SetClientLabel(self.Ctx, config_obj, client_id, "Label2")
+	assert.NoError(self.T(), err)
+
+	assert.True(self.T(),
+		labeler.IsLabelSet(self.Ctx, config_obj, client_id, "Label2"))
+}
+
 func (self *ClientInfoTestSuite) seedClient(
 	config_obj *config_proto.Config, client_id string) {
 
